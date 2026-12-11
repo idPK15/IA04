@@ -39,7 +39,7 @@ go run ./cmd/main --seed 42 --size 10 --obstacles 30 --symmetry vertical --strat
 - `--symmetry` : `vertical` ou `horizontal` → 2 armées ; `double` → carte en 4 quarts identiques, de 2 à 4 armées (défaut `vertical`).
 - `--strategies` : une stratégie par armée, parmi S0, S1, S2, S3, S4, S5 (défaut `S2,S2`). Ex. avec 4 armées : `--symmetry double --strategies S0,S1,S2,S3`.
 - `--headless` : joue sans affichage et n'affiche que le résultat.
-- `--games` : nombre de parties avec `--headless` (défaut 1), jouées en parallèle avec les graines seed, seed+1… Affiche un résumé (victoires par armée, matchs nuls, tours en moyenne). Ex. : `--headless --games 200 --strategies S0,S3`.
+- `--games` : nombre de parties avec `--headless` (défaut 1), jouées en parallèle avec les graines seed, seed+1… Le résumé indique les victoires par armée, les nuls par élimination simultanée ou par limite de tours et la durée moyenne. Exemple `--headless --games 200 --strategies S0,S3`.
 - `--compositions` : les unités de chaque armée, une composition par armée ou une seule pour toutes (défaut `balanced`). Soit un preset, soit une lettre par unité : `T` (tank), `I` (infanterie), `S` (sniper), ex. `TIIS`. La première unité est le général.
 
 ### Compositions d'armée
@@ -60,3 +60,47 @@ Tous les flags sont optionnels (`go run ./cmd/main --help` pour la liste).
 ### Paramètres de partie
 
 Tous les paramètres d'une partie (carte, stratégies, composition de chaque armée, nombre maximal de tours) sont dans `cmd/config`, avec leurs valeurs par défaut (`config.Default()`). Les flags ne font que modifier cette config.
+
+## Le Relais d’Atlas — 2186
+
+Sur une station isolée, les expéditions Aurore et Éclipse se disputent l’accès au dernier relais de communication.
+
+```powershell
+go run ./cmd/guiapp
+```
+
+Aurore (ambre, cercle) correspond à l’armée 1 de la console, Éclipse (bleu, losange) à l’armée 2. Les rovers lourds (**T**), robots de terrain (**I**) et sentinelles optiques (**S**) correspondent aux tanks, à l’infanterie et aux snipers du moteur. La première unité de chaque composition est le général.
+
+Dans chaque colonne, choisissez un preset ou **Personnalisée** pour saisir une suite de lettres comme `TTSS`, puis choisissez S0 à S5. Saisissez une graine ou laissez le champ vide pour un tirage au lancement. La carte utilise les paramètres par défaut du moteur (10 × 10, 30 % d’obstacles, symétrie verticale, 200 tours au maximum).
+
+En jeu, **Espace** met en pause ou reprend, **N** avance d’un tour, **↑** et **↓** règlent la vitesse, **R** relance à l’identique. À la fin, **Rejouer à l’identique** conserve tous les paramètres et la graine affichée, **Nouvelle graine** change la graine et **Modifier les armées** rouvre la sélection avec les choix précédents.
+
+### Démonstrations PowerShell
+
+**A. Stratégies.** Choisissez `balanced` des deux côtés, S0 pour Aurore, S1 pour Éclipse et la graine `2`. S0 décide avec les observations de chaque unité. S1 utilise aussi les informations partagées par son armée. Les deux camps s’éliminent au tour 13.
+
+```powershell
+go run ./cmd/main --headless --seed 2 --size 10 --obstacles 30 --symmetry vertical --strategies 'S0,S1' --compositions 'balanced,balanced'
+```
+
+**B. Compositions.** Choisissez `tanks` pour Aurore, `snipers` pour Éclipse, S2 des deux côtés et la graine `1`. Éclipse gagne au tour 13 avec deux survivants. Dans les deux exemples, cliquez sur **Lancer**, puis **Rejouer à l’identique** si vous souhaitez revoir la même partie.
+
+```powershell
+go run ./cmd/main --headless --seed 1 --size 10 --obstacles 30 --symmetry vertical --strategies 'S2,S2' --compositions 'tanks,snipers'
+```
+
+### Vérifications headless
+
+Mesures de vérification de l’intégration sur trois séries de 60 parties, avec les graines 1 à 60 et la carte par défaut. Chaque ligne totalise 60 parties.
+
+```powershell
+go run ./cmd/main --headless --seed 1 --games 60 --strategies 'S0,S1' --compositions 'balanced,balanced'
+go run ./cmd/main --headless --seed 1 --games 60 --strategies 'S2,S2' --compositions 'tanks,snipers'
+go run ./cmd/main --headless --seed 1 --games 60 --strategies 'S4,S5' --compositions 'TTSS,snipers'
+```
+
+|Compositions Aurore / Éclipse|Stratégies|Victoires Aurore|Victoires Éclipse|Nuls simultanés|Nuls à la limite|
+|---|---|---:|---:|---:|---:|
+|`balanced` / `balanced`|S0 / S1|11|10|37|2|
+|`tanks` / `snipers`|S2 / S2|8|51|1|0|
+|`TTSS` / `snipers`|S4 / S5|41|13|5|1|

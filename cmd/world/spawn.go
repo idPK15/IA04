@@ -52,13 +52,13 @@ func (w *World) spawn(u *agents.Unit, p geometry.Pos) *agents.Unit {
 
 // anchor return the starting position of the general of army 1,
 // that will be replicated by symmetry for all other armies
-func (w *World) anchor() geometry.Pos {
+func (w *World) anchor() (geometry.Pos, bool) {
 	targetPos := anchorTarget(w.MapCfg.Size, w.MapCfg.Symmetry)
 	var selectedPos geometry.Pos = geometry.Pos{X: -1, Y: -1}
 	var currentPos geometry.Pos
 	found := false
 	if w.IsFree(targetPos) && w.MapCfg.Symmetry.InDomain(targetPos, w.MapCfg.Size) {
-		return targetPos
+		return targetPos, true
 	}
 	for y, row := range w.Grid {
 		for x := range row {
@@ -76,10 +76,7 @@ func (w *World) anchor() geometry.Pos {
 			}
 		}
 	}
-	if found {
-		return selectedPos
-	}
-	panic("Map has no free tiles in the spawn domain")
+	return selectedPos, found
 }
 
 // used by anchor to know where the army should start ideally, based on the
@@ -102,6 +99,14 @@ func anchorTarget(worldSize int, sym geometry.Symmetry) geometry.Pos {
 // This function will give free tiles around the given general
 // to spawning its army
 func (w *World) Cluster(general geometry.Pos, count int) []geometry.Pos {
+	results := w.cluster(general, count)
+	if len(results) < count {
+		panic(SpawnCapacityError{Requested: count, Available: len(results)})
+	}
+	return results
+}
+
+func (w *World) cluster(general geometry.Pos, count int) []geometry.Pos {
 	if count <= 0 {
 		return []geometry.Pos{}
 	}
@@ -119,11 +124,17 @@ func (w *World) Cluster(general geometry.Pos, count int) []geometry.Pos {
 		return len(results) < count
 	}
 	geometry.BFS(w.MapCfg.Size, []geometry.Pos{general}, passable, visit)
-	if len(results) < count {
-		panic(fmt.Sprintf("cannot spawn %d units around (%d, %d): only %d reachable free tiles in the spawn domain",
-			count, general.X, general.Y, len(results)))
-	}
 	return results
+}
+
+// SpawnCapacityError indicates how many units fit in the starting cluster.
+type SpawnCapacityError struct {
+	Requested int
+	Available int
+}
+
+func (e SpawnCapacityError) Error() string {
+	return fmt.Sprintf("cannot deploy %d units: %d reachable starting tiles", e.Requested, e.Available)
 }
 
 // SpawnArmies spawns one army per composition, each grouped around its
@@ -134,17 +145,25 @@ func (w *World) Cluster(general geometry.Pos, count int) []geometry.Pos {
 // the same cluster, so the k-th units of two armies still start on mirrored
 // tiles.
 func (w *World) SpawnArmies(compositions [][]agents.UnitType, aStrategies []agents.ArmyStrategy) {
+	if err := w.TrySpawnArmies(compositions, aStrategies); err != nil {
+		panic(err)
+	}
+}
+
+// TrySpawnArmies is SpawnArmies with an error for configurations that do
+// not fit the world. The caller must stop the world if it discards it.
+func (w *World) TrySpawnArmies(compositions [][]agents.UnitType, aStrategies []agents.ArmyStrategy) error {
 	nArmies := len(compositions)
 	if nArmies < 2 {
-		panic("Not enough armies")
+		return fmt.Errorf("not enough armies")
 	}
 	if nArmies > len(aStrategies) {
-		panic("Not enough armies strategy specified")
+		return fmt.Errorf("not enough army strategies specified")
 	}
 	largest := 0
 	for _, composition := range compositions {
 		if len(composition) == 0 {
-			panic("An army has no unit")
+			return fmt.Errorf("an army has no unit")
 		}
 		largest = max(largest, len(composition))
 	}
@@ -158,6 +177,9 @@ func (w *World) SpawnArmies(compositions [][]agents.UnitType, aStrategies []agen
 	var armiesIdx []int
 	switch w.MapCfg.Symmetry {
 	case geometry.NoSymmetry:
+		if len(w.FreeTiles) < nArmies {
+			return SpawnCapacityError{Requested: nArmies, Available: len(w.FreeTiles)}
+		}
 		generalsPos := make([]geometry.Pos, 0)
 		for i := 0; i < nArmies; i++ {
 			generalPos := w.GetRandomFreePos()
@@ -167,10 +189,13 @@ func (w *World) SpawnArmies(compositions [][]agents.UnitType, aStrategies []agen
 			generalsPos = append(generalsPos, generalPos)
 		}
 		for i, general := range generalsPos {
-			armyPos := w.Cluster(general, len(compositions[i]))
+			armyPos := w.cluster(general, len(compositions[i]))
+			if len(armyPos) < len(compositions[i]) {
+				return SpawnCapacityError{Requested: len(compositions[i]), Available: len(armyPos)}
+			}
 			spawnArmy(i+1, compositions[i], func(k int) geometry.Pos { return armyPos[k] })
 		}
-		return
+		return nil
 	case geometry.VerticalSymmetry:
 		armiesIdx = []int{0, 1} //cap to 2
 	case geometry.HorizontalSymmetry:
@@ -187,11 +212,18 @@ func (w *World) SpawnArmies(compositions [][]agents.UnitType, aStrategies []agen
 			armiesIdx = []int{0, 1, 2, 3}
 		}
 	}
-	generalPos := w.anchor()
-	armyPos := w.Cluster(generalPos, largest)
+	generalPos, found := w.anchor()
+	if !found {
+		return SpawnCapacityError{Requested: largest}
+	}
+	armyPos := w.cluster(generalPos, largest)
+	if len(armyPos) < largest {
+		return SpawnCapacityError{Requested: largest, Available: len(armyPos)}
+	}
 	for i, a := range armiesIdx {
 		spawnArmy(i+1, compositions[i], func(k int) geometry.Pos {
 			return w.MapCfg.Symmetry.Transform(armyPos[k], w.MapCfg.Size)[a]
 		})
 	}
+	return nil
 }

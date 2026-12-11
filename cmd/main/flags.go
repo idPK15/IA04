@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"math/rand/v2"
 	"soldier/cmd/agents"
 	"soldier/cmd/config"
 	"soldier/cmd/geometry"
@@ -53,7 +52,7 @@ func readOptions() (options, error) {
 	flag.Parse()
 
 	if *seed == 0 {
-		*seed = rand.Int64N(1_000_000) + 1 // max chosen arbitrarily
+		*seed = config.RandomSeed(0)
 	}
 	if *size < minSize {
 		return options{}, fmt.Errorf("--size must be at least %d", minSize)

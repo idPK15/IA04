@@ -24,33 +24,23 @@ const (
 )
 
 // Tile numbers in tilemap.png.
-const (
-	tileGrassPlain   = 0
-	tileGrassTufts   = 1
-	tileGrassFlowers = 2
-	tileMound        = 5
-	tileReticle      = 61 // corner brackets, drawn behind snipers
-	tileTree         = 94
-	tileTrees        = 112
-)
+const tileReticle = 61 // corner brackets, drawn behind snipers
 
 // teamSprites lists the sprites of one army color.
 type teamSprites struct {
-	soldier [2]int // two idle frames (Infantry and Sniper)
+	soldier [2]int // two idle frames (Infantry)
 	tank    int
 	flag    int // marks the general
 }
 
-// teams is indexed by allegiance-1: 1 red, 2 blue, 3 green, 4 orange.
+// teams is indexed by allegiance-1: 1 Aurore, 2 Éclipse.
 var teams = []teamSprites{
-	{soldier: [2]int{160, 161}, tank: 152, flag: 70}, // red
-	{soldier: [2]int{142, 143}, tank: 134, flag: 52}, // blue
-	{soldier: [2]int{124, 125}, tank: 116, flag: 34}, // green
-	{soldier: [2]int{178, 179}, tank: 170, flag: 88}, // orange
+	{soldier: [2]int{178, 179}, tank: 170, flag: 88},
+	{soldier: [2]int{142, 143}, tank: 134, flag: 52},
 }
 
 func teamOf(allegiance int) teamSprites {
-	return teams[(allegiance-1+len(teams))%len(teams)]
+	return teams[allegiance-1]
 }
 
 // sprites cuts single tiles out of the sheet.

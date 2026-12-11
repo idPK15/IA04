@@ -17,8 +17,11 @@ import (
 // TODO: Add an optional random composition with configurable min/max total (useful for the simulation later on)
 // units and min/max counts per type. Validate that these bounds are compatible
 // with each other and the available tiles; keep the fixed scenario available.
-func SimulateOnScreen(game config.Game) {
-	w := NewGame(game)
+func SimulateOnScreen(game config.Game) error {
+	w, err := NewGameChecked(game)
+	if err != nil {
+		return err
+	}
 
 	done := make(chan world.Result)
 	go func() {
@@ -52,14 +55,28 @@ func SimulateOnScreen(game config.Game) {
 	case <-quit:
 		fmt.Println("Simulation interrompue.")
 	}
+	return nil
 }
 
 // NewGame creates the world of game with its armies, ready for the first turn.
 func NewGame(game config.Game) *world.World {
+	w, err := NewGameChecked(game)
+	if err != nil {
+		panic(err)
+	}
+	return w
+}
+
+// NewGameChecked creates the same world as NewGame and reports a configuration
+// that exceeds the map's deployment capacity.
+func NewGameChecked(game config.Game) (*world.World, error) {
 	w := world.NewWorld(game.Map)
 	w.MaxTurns = game.MaxTurns
-	w.SpawnArmies(game.Armies(), game.Strategies)
-	return w
+	if err := w.TrySpawnArmies(game.Armies(), game.Strategies); err != nil {
+		w.Stop()
+		return nil, err
+	}
+	return w, nil
 }
 
 // RunGame plays w to the end without display.
@@ -77,9 +94,11 @@ func RunGame(w *world.World) world.Result {
 type GameSummary struct {
 	Seed        int64
 	Winner      int // allegiance of the winning army, 0 for a draw
+	Cause       world.EndCause
 	Description string
 	Turns       int
 	Survivors   int
+	Err         error
 }
 
 // PlayGames plays games games without display, with seeds seed, seed+1..., in parallel.
@@ -94,7 +113,11 @@ func PlayGames(game config.Game, games int) []GameSummary {
 			for i := range jobs {
 				g := game
 				g.Map.Seed = game.Map.Seed + int64(i)
-				w := NewGame(g)
+				w, err := NewGameChecked(g)
+				if err != nil {
+					summaries[i] = GameSummary{Seed: g.Map.Seed, Err: err}
+					continue
+				}
 				summaries[i] = summarize(w, RunGame(w))
 			}
 		}()
@@ -108,17 +131,26 @@ func PlayGames(game config.Game, games int) []GameSummary {
 }
 
 // SimulateHeadless plays games without display and prints the result.
-func SimulateHeadless(game config.Game, games int) {
+func SimulateHeadless(game config.Game, games int) error {
 	summaries := PlayGames(game, games)
+	for _, s := range summaries {
+		if s.Err != nil {
+			return fmt.Errorf("graine %d : %w", s.Seed, s.Err)
+		}
+	}
 	if games == 1 {
 		printResult(summaries[0])
-		return
+		return nil
 	}
 
 	wins := make([]int, len(game.Strategies)+1) // wins[0] counts draws
+	drawsByCause := make(map[world.EndCause]int)
 	turns := 0
 	for _, s := range summaries {
 		wins[s.Winner]++
+		if s.Winner == 0 {
+			drawsByCause[s.Cause]++
+		}
 		turns += s.Turns
 	}
 	fmt.Printf("%d parties (graines %d à %d)\n", games, summaries[0].Seed, summaries[games-1].Seed)
@@ -127,11 +159,18 @@ func SimulateHeadless(game config.Game, games int) {
 		fmt.Printf("Armée %d (%s, %s, %d pts) : %d victoires\n", i+1, strategy, c, c.Cost(), wins[i+1])
 	}
 	fmt.Printf("Matchs nuls : %d\n", wins[0])
+	mutual, limit := drawsByCause[world.MutualElimination], drawsByCause[world.TurnLimit]
+	fmt.Printf("  Par élimination simultanée : %d\n", mutual)
+	fmt.Printf("  Par limite de tours : %d\n", limit)
+	if other := wins[0] - mutual - limit; other > 0 {
+		fmt.Printf("  Par une autre cause : %d\n", other)
+	}
 	fmt.Printf("Tours en moyenne : %.1f\n", float64(turns)/float64(games))
+	return nil
 }
 
 func summarize(w *world.World, result world.Result) GameSummary {
-	s := GameSummary{Seed: w.MapCfg.Seed, Description: result.Description, Turns: w.TurnCount}
+	s := GameSummary{Seed: w.MapCfg.Seed, Cause: result.Cause, Description: result.Description, Turns: w.TurnCount}
 	if result.Winner != nil {
 		s.Winner = result.Winner.Allegiance
 		s.Survivors = len(result.Winner.Soldiers)

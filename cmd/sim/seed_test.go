@@ -9,6 +9,22 @@ import (
 	"testing"
 )
 
+func TestHeadlessDrawCauses(t *testing.T) {
+	game := config.Default()
+	game.Map.Seed = 2
+	game.Strategies = []agents.ArmyStrategy{agents.S0Individual, agents.S1SharedIntel}
+	mutual := PlayGames(game, 1)[0]
+	if mutual.Err != nil || mutual.Winner != 0 || mutual.Cause != world.MutualElimination {
+		t.Fatalf("expected a mutual elimination, got %+v", mutual)
+	}
+
+	game.MaxTurns = 1
+	limited := PlayGames(game, 1)[0]
+	if limited.Err != nil || limited.Winner != 0 || limited.Cause != world.TurnLimit || limited.Turns != game.MaxTurns {
+		t.Fatalf("expected the turn limit, got %+v", limited)
+	}
+}
+
 // fingerprint plays a full game without display and sums it up in one
 // string: number of turns, winner, and position/HP of each survivor.
 // Two identical games give exactly the same fingerprint.
