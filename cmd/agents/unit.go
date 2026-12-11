@@ -97,50 +97,45 @@ type Unit struct {
 	ShootingDamage int
 }
 
+// UnitStats are the starting characteristics of a unit type.
+type UnitStats struct {
+	Speed          int
+	VisionRange    int
+	ShootingRange  int
+	LifePoints     int
+	ShootingDamage int
+}
+
+// StatsOf returns the characteristics every unit of type t starts with. A
+// strategy can use it to know what an enemy it saw can do (e.g. how far it
+// shoots), knowing only its type.
+func StatsOf(t UnitType) UnitStats {
+	switch t {
+	case Infantry:
+		return UnitStats{Speed: 1, VisionRange: 5, ShootingRange: 3, LifePoints: 3, ShootingDamage: 1}
+	case Tank:
+		return UnitStats{Speed: 1, VisionRange: 6, ShootingRange: 4, LifePoints: 6, ShootingDamage: 2}
+	case Sniper:
+		return UnitStats{Speed: 1, VisionRange: 9, ShootingRange: 7, LifePoints: 2, ShootingDamage: 2}
+	default: //Basic unit that can't shoot
+		return UnitStats{Speed: 1, VisionRange: 3, ShootingRange: 0, LifePoints: 4, ShootingDamage: 0}
+	}
+}
+
 // NewUnit creates a unit with the given strategy and allegiance. Several
 // units can share an allegiance so they end up in the same Army together
 // (see World.SpawnAllied). It still needs to be placed in a World before it
 // can take part in a simulation.
 func NewUnit(strategy Strategy, allegiance int, unitType UnitType) *Unit {
-	var speed int
-	var visionRange int
-	var shootingRange int
-	var LP int
-	var shootingDamage int
-	switch unitType {
-	case Infantry:
-		speed = 1
-		visionRange = 5
-		shootingRange = 3
-		LP = 3
-		shootingDamage = 1
-	case Tank:
-		speed = 1
-		visionRange = 6
-		shootingRange = 4
-		LP = 6
-		shootingDamage = 2
-	case Sniper:
-		speed = 1
-		visionRange = 9
-		shootingRange = 7
-		LP = 2
-		shootingDamage = 2
-	default: //Basic unit that can't shoot
-		speed = 1
-		visionRange = 3
-		shootingRange = 0
-		LP = 4
-		shootingDamage = 0
-	}
+	stats := StatsOf(unitType)
 	return &Unit{
 		UnitType:       unitType,
-		Speed:          speed,
+		Speed:          stats.Speed,
 		Strategy:       strategy,
-		VisionRange:    visionRange,
-		ShootingRange:  shootingRange,
-		ShootingDamage: shootingDamage,
-		LifePoints:     LP,
+		VisionRange:    stats.VisionRange,
+		ShootingRange:  stats.ShootingRange,
+		ShootingDamage: stats.ShootingDamage,
+		LifePoints:     stats.LifePoints,
 		Known:          make(KnownMap),
 		lastSeen:       make(map[geometry.Pos]int),
 		Allegiance:     allegiance,

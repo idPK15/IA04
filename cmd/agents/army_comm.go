@@ -10,6 +10,7 @@ import (
 // clock means "seen this turn". Call it before any Perceive of the turn.
 func (a *Army) BeginTurn() {
 	a.clock++
+	clear(a.seenBy)
 }
 
 // UpdateUnitDeathStatus update the inner list of the army, to remove
@@ -48,7 +49,7 @@ func (a *Army) UpdateUnitDeathStatus() {
 	}
 }
 
-// Perceive lets one soldier's sightings feed the army's shared memory of the
+// Perceive lets one soldier (by)'s sightings feed the army's shared memory of the
 // enemy: every enemy in targets gets its Sighting updated with where it is
 // now, its life points and type, stamped with this turn. It records only -
 // choosing a target is up to each strategy's plan. Armies that don't share
@@ -56,7 +57,7 @@ func (a *Army) UpdateUnitDeathStatus() {
 // BeginTurn and before any soldier decides its action - that ordering is
 // what makes it safe for every soldier's concurrent Decide call to read the
 // army's state afterwards without a race.
-func (a *Army) Perceive(targets []*Unit) {
+func (a *Army) Perceive(by *Unit, targets []*Unit) {
 	if !a.SharesIntel() {
 		return
 	}
@@ -64,6 +65,7 @@ func (a *Army) Perceive(targets []*Unit) {
 		if t.Allegiance == a.Allegiance {
 			continue
 		}
+		a.seenBy[by] = append(a.seenBy[by], t)
 		a.Sightings[t] = Sighting{
 			Position:   t.Position,
 			Turn:       a.clock,

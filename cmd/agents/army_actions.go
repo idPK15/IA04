@@ -14,6 +14,10 @@ func (a *Army) Decide(u *Unit, reachable []geometry.Pos, targets []*Unit, distan
 		return a.s2Strategy(u, reachable, targets, distance)
 	case S3Cohesion:
 		return a.s3Strategy(u, reachable, targets, distance) //Here the distance func used is walkDistances, not distance
+	case S4FireAllocation:
+		return a.s4Strategy(u, reachable, targets, distance)
+	case S5KeepRange:
+		return a.s5Strategy(u, reachable, targets, distance)
 	default:
 		panic("Unknown strategy")
 	}
