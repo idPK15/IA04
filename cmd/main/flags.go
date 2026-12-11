@@ -38,7 +38,7 @@ func readOptions() (options, error) {
 		"map symmetry: vertical or horizontal (2 armies), double (2 to 4 armies)")
 
 	strategies := flag.String("strategies", "S2,S2",
-		"strategy of each army, 2 to 4 armies, e.g. S0,S3 (S0, S1, S2 or S3)")
+		"strategy of each army, 2 to 4 armies, e.g. S0,S3 (S0 to S5)")
 
 	headless := flag.Bool("headless", false,
 		"play without display and only print the result")
@@ -103,6 +103,8 @@ var strategyNames = map[string]agents.ArmyStrategy{
 	"S1": agents.S1SharedIntel,
 	"S2": agents.S2FocusFire,
 	"S3": agents.S3Cohesion,
+	"S4": agents.S4FireAllocation,
+	"S5": agents.S5KeepRange,
 }
 
 // readStrategies turns a text like "S0,S3" into the list of strategies, 1 per army
@@ -112,7 +114,7 @@ func readStrategies(s string) ([]agents.ArmyStrategy, error) {
 		name = strings.ToUpper(strings.TrimSpace(name))
 		strategy, ok := strategyNames[name]
 		if !ok {
-			return nil, fmt.Errorf("unknown strategy %q (use S0, S1, S2 or S3)", name)
+			return nil, fmt.Errorf("unknown strategy %q (use S0, S1, S2, S3, S4 or S5)", name)
 		}
 		strategies = append(strategies, strategy)
 	}
