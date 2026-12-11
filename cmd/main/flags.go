@@ -40,6 +40,10 @@ func readOptions() (options, error) {
 	strategies := flag.String("strategies", "S2,S2",
 		"strategy of each army, 2 to 4 armies, e.g. S0,S3 (S0, S1, S2 or S3)")
 
+	compositions := flag.String("compositions", "balanced",
+		fmt.Sprintf("units of each army, 1 per army or 1 for all: a preset (%s) or letters T (tank), I (infantry), S (sniper) like TIIS; the first unit is the general",
+			strings.Join(config.PresetNames, ", ")))
+
 	headless := flag.Bool("headless", false,
 		"play without display and only print the result")
 
@@ -70,6 +74,10 @@ func readOptions() (options, error) {
 		return options{}, fmt.Errorf("--symmetry %s allows only %d armies (use --symmetry double for 3 or 4)",
 			name, maxArmies[sym])
 	}
+	armies, err := readCompositions(*compositions, len(armyStrategies))
+	if err != nil {
+		return options{}, err
+	}
 	if *games < 1 {
 		return options{}, fmt.Errorf("--games must be at least 1")
 	}
@@ -82,6 +90,7 @@ func readOptions() (options, error) {
 	game.Map.ObstacleFrequency = *obstacles
 	game.Map.Symmetry = sym
 	game.Strategies = armyStrategies
+	game.Compositions = armies
 	return options{game: game, headless: *headless, games: *games}, nil
 }
 
@@ -120,4 +129,26 @@ func readStrategies(s string) ([]agents.ArmyStrategy, error) {
 		return nil, fmt.Errorf("--strategies: give 1 strategy per army")
 	}
 	return strategies, nil
+}
+
+// readCompositions turns a text like "balanced,TTI" into 1 composition per
+// army. A single composition is given to every army.
+func readCompositions(s string, nArmies int) ([]config.Composition, error) {
+	var compositions []config.Composition
+	for _, text := range strings.Split(s, ",") {
+		c, err := config.ParseComposition(text)
+		if err != nil {
+			return nil, fmt.Errorf("--compositions: %w", err)
+		}
+		compositions = append(compositions, c)
+	}
+	if len(compositions) == 1 {
+		for len(compositions) < nArmies {
+			compositions = append(compositions, compositions[0])
+		}
+	}
+	if len(compositions) != nArmies {
+		return nil, fmt.Errorf("--compositions: give 1 composition per army (%d here) or 1 for all", nArmies)
+	}
+	return compositions, nil
 }

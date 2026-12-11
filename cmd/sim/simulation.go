@@ -58,7 +58,7 @@ func SimulateOnScreen(game config.Game) {
 func NewGame(game config.Game) *world.World {
 	w := world.NewWorld(game.Map)
 	w.MaxTurns = game.MaxTurns
-	w.SpawnArmies(len(game.Strategies), game.Composition, game.Strategies)
+	w.SpawnArmies(game.Armies(), game.Strategies)
 	return w
 }
 
@@ -123,7 +123,8 @@ func SimulateHeadless(game config.Game, games int) {
 	}
 	fmt.Printf("%d parties (graines %d à %d)\n", games, summaries[0].Seed, summaries[games-1].Seed)
 	for i, strategy := range game.Strategies {
-		fmt.Printf("Armée %d (%s) : %d victoires\n", i+1, strategy, wins[i+1])
+		c := game.Compositions[i]
+		fmt.Printf("Armée %d (%s, %s, %d pts) : %d victoires\n", i+1, strategy, c, c.Cost(), wins[i+1])
 	}
 	fmt.Printf("Matchs nuls : %d\n", wins[0])
 	fmt.Printf("Tours en moyenne : %.1f\n", float64(turns)/float64(games))
@@ -185,7 +186,11 @@ func SimulateArmyWorld(numberOfArmies int, soldiersPerArmy int, cfg world.MapCon
 	for i := range strategies {
 		strategies[i] = agents.S2FocusFire
 	}
-	w.SpawnArmies(numberOfArmies, composition, strategies)
+	compositions := make([][]agents.UnitType, numberOfArmies)
+	for i := range compositions {
+		compositions[i] = composition
+	}
+	w.SpawnArmies(compositions, strategies)
 
 	go func() {
 		for {
