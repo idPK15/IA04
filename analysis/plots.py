@@ -9,12 +9,17 @@ Il crée dans --out (par défaut analysis/figures, ignoré par git) :
 
 - matrix_<nom>.png pour chaque resultats_matrix_<nom>.csv (écrit avec
   --matrix) : carte de chaleur du pourcentage de victoires de l'armée 1
-  (ligne) parmi les parties décisives, avec le nombre de nuls dans chaque case ;
+  (ligne) parmi les parties décisives, avec le nombre de nuls dans chaque case.
+  La diagonale (une stratégie contre elle-même) est grisée : sur une carte
+  symétrique, les deux armées y jouent en miroir et presque tout est nul ;
 - effectif.png à partir des resultats_nombre*.csv (une série par fichier,
   armée 1 contre armée 2) : pourcentage de victoires de l'armée 1 parmi les
   parties décisives selon le rapport des effectifs, avec un intervalle de
   confiance à 95 % (Wilson), une courbe par stratégie de l'armée 1 et par
   taille de carte.
+
+Les valeurs tracées sont aussi écrites dans --out (matrix_<nom>_valeurs.csv,
+effectif_valeurs.csv), pour les vérifier.
 
 Les effectifs, stratégies et tailles sont lus dans les colonnes du CSV
 (compo1, compo2, strategy1, size), pas dans les noms de fichiers.
@@ -57,24 +62,40 @@ def matrix_heatmap(csv_path, out_dir):
 
     percent = pd.DataFrame(float("nan"), index=names, columns=names)
     draws = pd.DataFrame(0, index=names, columns=names)
+    decisive = pd.DataFrame(0, index=names, columns=names)
+    values = []
     for (s1, s2), cell in games.groupby(["s1", "s2"]):
         w1 = int((cell["winner"] == 1).sum())
         w2 = int((cell["winner"] == 2).sum())
         draws.loc[s1, s2] = int((cell["winner"] == 0).sum())
+        decisive.loc[s1, s2] = w1 + w2
         if w1 + w2 > 0:
             percent.loc[s1, s2] = 100 * w1 / (w1 + w2)
+        values.append({"strategy1": s1, "strategy2": s2, "wins1": w1, "wins2": w2,
+                       "draws": draws.loc[s1, s2], "percent1": percent.loc[s1, s2]})
+
+    # The diagonal is a strategy against itself: on a symmetric map both armies
+    # play mirrored games, nearly all drawn, so its percentage rests on a
+    # handful of games. It is greyed out instead of coloured.
+    colours = percent.to_numpy(dtype=float).copy()
+    for i in range(len(names)):
+        colours[i, i] = float("nan")
 
     fig, ax = plt.subplots(figsize=(7, 6))
-    image = ax.imshow(percent.to_numpy(dtype=float), cmap="RdBu", vmin=0, vmax=100)
+    ax.set_facecolor("#d9d9d9")  # shows through the NaN of the diagonal
+    image = ax.imshow(colours, cmap="RdBu", vmin=0, vmax=100)
     ax.set_xticks(range(len(names)), names)
     ax.set_yticks(range(len(names)), names)
     ax.set_xlabel("Stratégie de l'armée 2")
     ax.set_ylabel("Stratégie de l'armée 1")
     for i, s1 in enumerate(names):
         for j, s2 in enumerate(names):
-            value = percent.loc[s1, s2]
-            text = "-" if pd.isna(value) else f"{value:.0f} %"
-            ax.text(j, i, f"{text}\n{draws.loc[s1, s2]} nuls", ha="center", va="center", fontsize=8)
+            if i == j:
+                text = f"miroir\n{decisive.loc[s1, s2]} décisives\n{draws.loc[s1, s2]} nuls"
+            else:
+                value = percent.loc[s1, s2]
+                text = ("-" if pd.isna(value) else f"{value:.0f} %") + f"\n{draws.loc[s1, s2]} nuls"
+            ax.text(j, i, text, ha="center", va="center", fontsize=8)
     first = games.iloc[0]
     per_cell = len(games) // max(1, len(names) ** 2)
     ax.set_title(
@@ -87,6 +108,7 @@ def matrix_heatmap(csv_path, out_dir):
     out = out_dir / f"matrix_{name}.png"
     fig.savefig(out, dpi=120)
     plt.close(fig)
+    pd.DataFrame(values).to_csv(out_dir / f"matrix_{name}_valeurs.csv", index=False)
     return out
 
 
@@ -105,20 +127,37 @@ def numbers_curve(csv_paths, out_dir):
         })
     table = pd.DataFrame(rows).sort_values(["strategy", "size", "ratio"])
 
-    fig, ax = plt.subplots(figsize=(8, 5))
-    for (strategy, size), group in table.groupby(["strategy", "size"]):
-        ax.errorbar(group["ratio"], group["p"],
-                    yerr=[group["p"] - group["low"], group["high"] - group["p"]],
-                    marker="o", capsize=3, label=f"armée 1 en {strategy}, carte {size}")
-        for _, r in group.iterrows():
-            ax.annotate(f"{r['a']} c. {r['b']}", (r["ratio"], r["p"]),
-                        textcoords="offset points", xytext=(4, 4), fontsize=7)
-    ax.axhline(50, color="grey", linestyle="--", linewidth=1)
-    ax.set_xlabel("Effectif de l'armée 1 / effectif de l'armée 2 (armée 2 toujours en S0)")
-    ax.set_ylabel("% de victoires de l'armée 1 parmi les parties décisives")
-    ax.set_ylim(-2, 102)
-    ax.set_title("Victoires selon l'effectif (infanterie seule), IC 95 % de Wilson")
-    ax.legend(fontsize=8)
+    table.to_csv(out_dir / "effectif_valeurs.csv", index=False)
+
+    # One panel per map size, so that the curves of different maps don't
+    # cover each other.
+    sizes = sorted(table["size"].unique())
+    fig, axes = plt.subplots(1, len(sizes), figsize=(6 * len(sizes), 5.5), sharey=True, squeeze=False)
+    colours = {"S0": "tab:blue", "S4": "tab:red"}
+    for ax, size in zip(axes[0], sizes):
+        for strategy, group in table[table["size"] == size].groupby("strategy"):
+            # Two series can have the same ratio (6 c. 7 and 12 c. 14): move
+            # them a little apart, one label on the left, the other on the right.
+            group = group.copy()
+            rank = group.groupby("ratio").cumcount()
+            count = group.groupby("ratio")["ratio"].transform("size")
+            group["x"] = group["ratio"] + (rank - (count - 1) / 2) * 0.012
+            ax.errorbar(group["x"], group["p"],
+                        yerr=[group["p"] - group["low"], group["high"] - group["p"]],
+                        marker="o", capsize=3, color=colours.get(strategy),
+                        label=f"armée 1 en {strategy}")
+            dy = 6 if strategy == "S4" else -12  # S0 is low: label it underneath
+            for (_, r), k, n in zip(group.iterrows(), rank, count):
+                left = n > 1 and k == 0
+                ax.annotate(f"{r['a']} c. {r['b']}", (r["x"], r["p"]), textcoords="offset points",
+                            xytext=(-5 if left else 5, dy), ha="right" if left else "left", fontsize=7)
+        ax.axhline(50, color="grey", linestyle="--", linewidth=1)
+        ax.set_xlabel("Effectif de l'armée 1 / effectif de l'armée 2")
+        ax.set_title(f"Carte {size} × {size}")
+        ax.set_ylim(-4, 102)
+        ax.legend(fontsize=8, loc="upper left")
+    axes[0][0].set_ylabel("% de victoires de l'armée 1 parmi les parties décisives")
+    fig.suptitle("Victoires selon l'effectif (infanterie seule, armée 2 toujours en S0), IC 95 % de Wilson")
     fig.tight_layout()
     out = out_dir / "effectif.png"
     fig.savefig(out, dpi=120)

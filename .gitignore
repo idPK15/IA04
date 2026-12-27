@@ -2,3 +2,4 @@ resultats*.csv
 claude-branches.bundle
 analysis/figures/
 __pycache__/
+.venv/
