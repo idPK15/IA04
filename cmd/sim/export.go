@@ -9,7 +9,7 @@ import (
 )
 
 // WriteCSV writes one line per game to path, after a header line:
-// seed, strategies, winner (0 = draw), turns, survivors.
+// seed, strategies, winner (0 = draw), turns, survivors, reason.
 func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 	file, err := os.Create(path)
 	if err != nil {
@@ -24,7 +24,7 @@ func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 	strategies := strings.Join(names, ",")
 
 	writer := csv.NewWriter(file)
-	writer.Write([]string{"seed", "strategies", "winner", "turns", "survivors"})
+	writer.Write([]string{"seed", "strategies", "winner", "turns", "survivors", "reason"})
 	for _, s := range summaries {
 		writer.Write([]string{
 			strconv.FormatInt(s.Seed, 10),
@@ -32,6 +32,7 @@ func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 			strconv.Itoa(s.Winner),
 			strconv.Itoa(s.Turns),
 			strconv.Itoa(s.Survivors),
+			s.Description,
 		})
 	}
 	writer.Flush()
