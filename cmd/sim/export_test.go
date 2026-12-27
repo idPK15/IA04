@@ -18,6 +18,12 @@ func readCSV(t *testing.T, game config.Game, summaries []GameSummary) [][]string
 	if err := WriteCSV(path, game, summaries); err != nil {
 		t.Fatal(err)
 	}
+	return readFile(t, path)
+}
+
+// readFile reads a CSV file back.
+func readFile(t *testing.T, path string) [][]string {
+	t.Helper()
 	file, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)

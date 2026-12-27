@@ -41,6 +41,8 @@ go run ./cmd/main --seed 42 --size 10 --obstacles 30 --symmetry vertical --strat
 - `--headless` : joue sans affichage et n'affiche que le résultat.
 - `--games` : nombre de parties avec `--headless` (défaut 1), jouées en parallèle avec les graines seed, seed+1… Affiche un résumé (victoires par armée, matchs nuls, tours en moyenne). Ex. : `--headless --games 200 --strategies S0,S3`.
 - `--compositions` : les unités de chaque armée, une composition par armée ou une seule pour toutes (défaut `balanced`). Soit un preset, soit une lettre par unité : `T` (tank), `I` (infanterie), `S` (sniper), ex. `TIIS`. La première unité est le général.
+- `--csv` : avec `--headless`, écrit une ligne par partie dans ce fichier CSV (voir « Export CSV »).
+- `--matrix` : avec `--headless`, joue `--games` parties pour chaque paire de stratégies S0 à S5 (voir « Matrice des stratégies »).
 
 ### Compositions d'armée
 
@@ -56,6 +58,33 @@ Les presets coûtent tous 7 points (coût indicatif : tank 3, sniper 2, infanter
 Ex. : `--headless --games 200 --strategies S2,S2 --compositions snipers,tanks`, ou une armée sur mesure : `--compositions TTSS,balanced`.
 
 Tous les flags sont optionnels (`go run ./cmd/main --help` pour la liste).
+
+### Export CSV
+
+Avec `--headless --csv fichier.csv`, chaque partie donne une ligne. Les colonnes numérotées vont par armée (1 = armée 1) et suivent le nombre d'armées :
+
+- `seed`, `size`, `obstacles` (le pourcentage réglé) ;
+- `strategy1`, `strategy2`…, `compo1`, `compo2`… (ex. `TIIS`) ;
+- `winner` (0 = nul), `turns`, `survivors` (unités du gagnant), `reason` (raison de la fin) ;
+- `alive1`… : unités restantes, `hp1`… : PV restants au total (0 pour une armée éliminée) ;
+- `shots1`… : tirs pendant toute la partie, `wasted1`… : tirs sur une cible déjà tuée plus tôt dans le tour.
+
+Ex. : `go run ./cmd/main --headless --games 1000 --seed 1 --strategies S4,S0 --csv resultats.csv`.
+
+### Matrice des stratégies
+
+`--headless --matrix` joue `--games` parties pour chaque paire ordonnée de stratégies S0 à S5, une stratégie contre elle-même comprise (36 paires). Toutes les paires utilisent les mêmes graines (seed, seed+1…), et les deux armées ont la même composition : une seule valeur pour `--compositions` (défaut `balanced`). `--strategies` n'est pas accepté avec `--matrix`.
+
+Le terminal affiche deux tableaux, ligne = stratégie de l'armée 1, colonne = armée 2 : le pourcentage de victoires de l'armée 1 parmi les parties décisives (avec un vainqueur ; `-` s'il n'y en a aucune), puis le nombre de nuls. Avec `--csv`, toutes les parties de la matrice vont dans un seul fichier, avec les mêmes colonnes que ci-dessus.
+
+Sur une carte symétrique, une stratégie contre elle-même joue en miroir : la diagonale est donc presque toujours nulle.
+
+```
+go run ./cmd/main --headless --matrix --games 1000 --seed 1 --csv resultats_matrix.csv
+go run ./cmd/main --headless --matrix --games 1000 --seed 1 --size 20 --compositions TTIIIISS
+```
+
+Les graphiques (carte de chaleur de la matrice, victoires selon l'effectif) se font avec `python analysis/plots.py` (voir ce fichier).
 
 ### Paramètres de partie
 
