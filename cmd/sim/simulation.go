@@ -64,13 +64,46 @@ func NewGame(game config.Game) *world.World {
 
 // RunGame plays w to the end without display.
 func RunGame(w *world.World) world.Result {
+	result, _ := RunGameStats(w, len(w.Armies))
+	return result
+}
+
+// ArmyStats is what one army did in a game, measured at its end.
+type ArmyStats struct {
+	Alive  int // units still alive, 0 for an eliminated army
+	HP     int // life points of those units, in total
+	Shots  int // shots fired during the whole game, even by units now dead
+	Wasted int // shots on a target that an earlier shot of the turn had killed
+}
+
+// RunGameStats plays w to the end like RunGame, and measures each of its
+// nArmies armies: stats[i] is army i+1 (allegiance i+1). It only reads the
+// world after each turn, so the game is the same as with RunGame.
+func RunGameStats(w *world.World, nArmies int) (world.Result, []ArmyStats) {
+	stats := make([]ArmyStats, nArmies)
 	result := w.CheckResult()
 	for !result.Finished {
 		w.Turn()
+		// LastShots only holds this turn's shots: add them up now.
+		for _, shot := range w.LastShots {
+			if a := shot.Allegiance - 1; a >= 0 && a < nArmies {
+				stats[a].Shots++
+				if !shot.Hit {
+					stats[a].Wasted++
+				}
+			}
+		}
 		result = w.CheckResult()
 	}
+	// Dead units have left w.Units, so an eliminated army counts 0 here.
+	for _, u := range w.Units {
+		if a := u.Allegiance - 1; u.Alive && a >= 0 && a < nArmies {
+			stats[a].Alive++
+			stats[a].HP += u.LifePoints
+		}
+	}
 	w.Stop()
-	return result
+	return result, stats
 }
 
 // GameSummary is what headless mode keeps from one game.
@@ -80,6 +113,7 @@ type GameSummary struct {
 	Description string
 	Turns       int
 	Survivors   int
+	Armies      []ArmyStats // Armies[i] is army i+1, filled by PlayGames
 }
 
 // PlayGames plays games games without display, with seeds seed, seed+1..., in parallel.
@@ -95,7 +129,9 @@ func PlayGames(game config.Game, games int) []GameSummary {
 				g := game
 				g.Map.Seed = game.Map.Seed + int64(i)
 				w := NewGame(g)
-				summaries[i] = summarize(w, RunGame(w))
+				result, stats := RunGameStats(w, len(g.Strategies))
+				summaries[i] = summarize(w, result)
+				summaries[i].Armies = stats
 			}
 		}()
 	}

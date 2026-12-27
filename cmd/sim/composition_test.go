@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"reflect"
 	"soldier/cmd/agents"
 	"soldier/cmd/config"
 	"soldier/cmd/geometry"
@@ -62,7 +63,7 @@ func TestCompositionsReplayable(t *testing.T) {
 	game.Compositions = []config.Composition{config.Presets["snipers"], config.Presets["tanks"]}
 	a, b := PlayGames(game, 5), PlayGames(game, 5)
 	for i := range a {
-		if a[i] != b[i] {
+		if !reflect.DeepEqual(a[i], b[i]) {
 			t.Errorf("seed %d: %+v then %+v", a[i].Seed, a[i], b[i])
 		}
 	}
