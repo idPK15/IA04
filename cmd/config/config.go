@@ -8,10 +8,10 @@ import (
 
 // Game holds every setting of one game
 type Game struct {
-	Map         world.MapConfig
-	Strategies  []agents.ArmyStrategy // 1 per army
-	Composition []agents.UnitType     // Composition[0] is the general
-	MaxTurns    int
+	Map          world.MapConfig
+	Strategies   []agents.ArmyStrategy // 1 per army
+	Compositions []Composition         // 1 per army, in the same order as Strategies
+	MaxTurns     int
 }
 
 func Default() Game {
@@ -21,8 +21,18 @@ func Default() Game {
 			ObstacleFrequency: 30,
 			Symmetry:          geometry.VerticalSymmetry,
 		},
-		Strategies:  []agents.ArmyStrategy{agents.S2FocusFire, agents.S2FocusFire},
-		Composition: []agents.UnitType{agents.Tank, agents.Infantry, agents.Infantry, agents.Sniper},
-		MaxTurns:    200,
+		Strategies:   []agents.ArmyStrategy{agents.S2FocusFire, agents.S2FocusFire},
+		Compositions: []Composition{Presets["balanced"], Presets["balanced"]},
+		MaxTurns:     200,
 	}
+}
+
+// Armies returns each army's composition as unit types, ready for
+// World.SpawnArmies.
+func (g Game) Armies() [][]agents.UnitType {
+	armies := make([][]agents.UnitType, len(g.Compositions))
+	for i, c := range g.Compositions {
+		armies[i] = c
+	}
+	return armies
 }

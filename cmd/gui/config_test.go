@@ -59,7 +59,10 @@ func TestSettingsStayInBounds(t *testing.T) {
 		if game.MaxTurns < turnsStep || game.MaxTurns > maxTurns {
 			t.Fatalf("click %d (%s): %d turns", i, row.label, game.MaxTurns)
 		}
-		for _, n := range soldiers(game.Composition) {
+		if len(game.Compositions) != len(game.Strategies) {
+			t.Fatalf("click %d (%s): %d compositions for %d armies", i, row.label, len(game.Compositions), len(game.Strategies))
+		}
+		for _, n := range soldiers(game.Compositions[0]) {
 			if n < 0 || n > maxSoldiers {
 				t.Fatalf("click %d (%s): %d units of one type", i, row.label, n)
 			}
@@ -112,7 +115,7 @@ func TestNewWorldArmies(t *testing.T) {
 func TestNewWorldTooManyUnits(t *testing.T) {
 	game := config.Default()
 	game.Map.Size = mapSizeMin
-	game.Composition = composition(agents.Tank, [3]int{0, 40, 0}) // 41 units, half the map has 32 tiles
+	setComposition(&game, composition(agents.Tank, [3]int{0, 40, 0})) // 41 units, half the map has 32 tiles
 	if w, err := newWorld(game); err == nil || w != nil {
 		t.Errorf("41 units per army on a %dx%d map: error %v, want one", mapSizeMin, mapSizeMin, err)
 	}
@@ -211,7 +214,7 @@ func TestErrorsInFrench(t *testing.T) {
 		game := config.Default()
 		game.Map.Size = mapSizeMin
 		game.Map.Symmetry = sym
-		game.Composition = composition(agents.Tank, [3]int{50, 50, 50})
+		setComposition(&game, composition(agents.Tank, [3]int{50, 50, 50}))
 		_, err := newWorld(game)
 		if err == nil {
 			t.Errorf("%v: 151 units per army fit on a %dx%d map", sym, mapSizeMin, mapSizeMin)
@@ -237,5 +240,28 @@ func TestErrorsInFrench(t *testing.T) {
 	// An unknown error keeps its message, to be able to look for it.
 	if got := spawnError("boom"); got != "erreur inattendue (boom)" {
 		t.Errorf("unknown error: %q", got)
+	}
+}
+
+// The general and unit rows change every army, never config.Presets, which
+// config.Default shares between the armies.
+func TestCompositionRowsKeepPresets(t *testing.T) {
+	game := config.Default()
+	balanced := slices.Clone(config.Presets["balanced"])
+	for _, row := range settingRows(&game) {
+		if row.label == "General" || strings.HasPrefix(row.label, "+ ") {
+			row.change(+1)
+		}
+	}
+	if !slices.Equal(config.Presets["balanced"], balanced) {
+		t.Errorf("the balanced preset became %v", config.Presets["balanced"])
+	}
+	if slices.Equal(game.Compositions[0], balanced) {
+		t.Errorf("the rows did not change the composition")
+	}
+	for i, c := range game.Compositions {
+		if !slices.Equal(c, game.Compositions[0]) {
+			t.Errorf("army %d has %v, army 1 has %v", i+1, c, game.Compositions[0])
+		}
 	}
 }

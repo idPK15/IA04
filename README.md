@@ -40,9 +40,23 @@ go run ./cmd/main --seed 42 --size 10 --obstacles 30 --symmetry vertical --strat
 - `--strategies` : une stratégie par armée, parmi S0, S1, S2, S3 (défaut `S2,S2`). Ex. avec 4 armées : `--symmetry double --strategies S0,S1,S2,S3`.
 - `--headless` : joue sans affichage et n'affiche que le résultat.
 - `--games` : nombre de parties avec `--headless` (défaut 1), jouées en parallèle avec les graines seed, seed+1… Affiche un résumé (victoires par armée, matchs nuls, tours en moyenne). Ex. : `--headless --games 200 --strategies S0,S3`.
+- `--compositions` : les unités de chaque armée, une composition par armée ou une seule pour toutes (défaut `balanced`). Soit un preset, soit une lettre par unité : `T` (tank), `I` (infanterie), `S` (sniper), ex. `TIIS`. La première unité est le général.
+
+### Compositions d'armée
+
+Les presets coûtent tous 7 points (coût indicatif : tank 3, sniper 2, infanterie 1), pour comparer des armées « à coût égal » :
+
+|Preset|Unités|Idée|
+|---|---|---|
+|`balanced`|T I I S|une unité de chaque type + 1 infanterie (composition par défaut)|
+|`tanks`|T T I|peu d'unités, très résistantes|
+|`snipers`|I S S S|longue portée, fragiles|
+|`infantry`|I I I I I I I|beaucoup d'unités faibles (loi carrée de Lanchester)|
+
+Ex. : `--headless --games 200 --strategies S2,S2 --compositions snipers,tanks`, ou une armée sur mesure : `--compositions TTSS,balanced`.
 
 Tous les flags sont optionnels (`go run ./cmd/main --help` pour la liste).
 
 ### Paramètres de partie
 
-Tous les paramètres d'une partie (carte, stratégies, composition des armées, nombre maximal de tours) sont dans `cmd/config`, avec leurs valeurs par défaut (`config.Default()`). Les flags ne font que modifier cette config.
+Tous les paramètres d'une partie (carte, stratégies, composition de chaque armée, nombre maximal de tours) sont dans `cmd/config`, avec leurs valeurs par défaut (`config.Default()`). Les flags ne font que modifier cette config.

@@ -151,26 +151,43 @@ func (w *World) freeCluster(count int) []geometry.Pos {
 	panic(fmt.Sprintf("cannot spawn an army of %d units: no free zone is large enough", count))
 }
 
-func (w *World) SpawnArmies(nArmies int, composition []agents.UnitType, aStrategies []agents.ArmyStrategy) {
+// SpawnArmies spawns one army per composition, each grouped around its
+// general (the first unit of its composition) and following the matching
+// strategy. On a symmetric map, the armies start on mirrored tiles: army i's
+// k-th unit stands on the mirror of army 1's k-th tile. Armies may have
+// different compositions (and sizes): every army takes the first tiles of
+// the same cluster, so the k-th units of two armies still start on mirrored
+// tiles.
+func (w *World) SpawnArmies(compositions [][]agents.UnitType, aStrategies []agents.ArmyStrategy) {
+	nArmies := len(compositions)
 	if nArmies < 2 {
 		panic("Not enough armies")
 	}
 	if nArmies > len(aStrategies) {
 		panic("Not enough armies strategy specified")
 	}
+	largest := 0
+	for _, composition := range compositions {
+		if len(composition) == 0 {
+			panic("An army has no unit")
+		}
+		largest = max(largest, len(composition))
+	}
+	spawnArmy := func(allegiance int, composition []agents.UnitType, tile func(i int) geometry.Pos) {
+		for i, unitType := range composition {
+			u := w.SpawnAlliedAt(agents.Coordinated, allegiance, tile(i), unitType)
+			u.Army.Strategy = aStrategies[allegiance-1]
+		}
+	}
+
 	var armiesIdx []int
 	switch w.MapCfg.Symmetry {
 	case geometry.NoSymmetry:
 		// Armies are placed one after the other, so each one is drawn among
 		// the tiles the previous ones left free.
-		for allegiance := range nArmies {
+		for i, composition := range compositions {
 			armyPos := w.freeCluster(len(composition))
-			for i, unitType := range composition {
-				u := w.SpawnAlliedAt(agents.Coordinated, allegiance+1, armyPos[i], unitType)
-				if u.Army.Strategy != aStrategies[allegiance] {
-					u.Army.Strategy = aStrategies[allegiance]
-				}
-			}
+			spawnArmy(i+1, composition, func(k int) geometry.Pos { return armyPos[k] })
 		}
 		return
 	case geometry.VerticalSymmetry:
@@ -190,13 +207,10 @@ func (w *World) SpawnArmies(nArmies int, composition []agents.UnitType, aStrateg
 		}
 	}
 	generalPos := w.anchor()
-	armyPos := w.Cluster(generalPos, len(composition))
-	for allegiance, a := range armiesIdx {
-		for i, unitType := range composition {
-			u := w.SpawnAlliedAt(agents.Coordinated, allegiance+1, w.MapCfg.Symmetry.Transform(armyPos[i], w.MapCfg.Size)[a], unitType)
-			if u.Army.Strategy != aStrategies[allegiance] {
-				u.Army.Strategy = aStrategies[allegiance]
-			}
-		}
+	armyPos := w.Cluster(generalPos, largest)
+	for i, a := range armiesIdx {
+		spawnArmy(i+1, compositions[i], func(k int) geometry.Pos {
+			return w.MapCfg.Symmetry.Transform(armyPos[k], w.MapCfg.Size)[a]
+		})
 	}
 }

@@ -230,12 +230,12 @@ func (g *Game) drawPreview(screen *ebiten.Image) {
 	team := teams[0]
 	ebitenutil.DebugPrintAt(screen, "Chaque armee :", 16, y)
 	x := 16 + 15*charWidth
-	g.drawSprite(screen, g.sprites.tile(unitTile(team, g.game.Composition[0])), x, y, 1, 1)
+	g.drawSprite(screen, g.sprites.tile(unitTile(team, g.game.Compositions[0][0])), x, y, 1, 1)
 	g.drawSprite(screen, g.sprites.tile(team.flag), x, y-10, 0.6, 1)
 	x += srcTile + 4
 	ebitenutil.DebugPrintAt(screen, "general", x, y)
 	x += 7*charWidth + 16
-	for i, n := range soldiers(g.game.Composition) {
+	for i, n := range soldiers(g.game.Compositions[0]) {
 		if n == 0 {
 			continue
 		}
