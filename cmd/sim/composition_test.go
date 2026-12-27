@@ -1,9 +1,11 @@
 package sim
 
 import (
+	"fmt"
 	"soldier/cmd/agents"
 	"soldier/cmd/config"
 	"soldier/cmd/geometry"
+	"strings"
 	"testing"
 )
 
@@ -64,4 +66,21 @@ func TestCompositionsReplayable(t *testing.T) {
 			t.Errorf("seed %d: %+v then %+v", a[i].Seed, a[i], b[i])
 		}
 	}
+}
+
+// More strategies than compositions (or fewer) is refused with a clear
+// message, instead of quietly spawning fewer armies.
+func TestCompositionsMatchStrategies(t *testing.T) {
+	game := config.Default() // 2 compositions
+	game.Map.Symmetry = geometry.DoubleSymmetry
+	game.Strategies = []agents.ArmyStrategy{agents.S0Individual, agents.S1SharedIntel, agents.S2FocusFire, agents.S3Cohesion}
+	defer func() {
+		got := fmt.Sprint(recover())
+		if want := "2 compositions for 4 strategies"; !strings.Contains(got, want) {
+			t.Errorf("the error is %q, want it to contain %q", got, want)
+		}
+	}()
+	w := NewGame(game)
+	t.Errorf("%d armies were spawned, want an error", len(w.Armies))
+	w.Stop()
 }

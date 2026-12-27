@@ -163,8 +163,8 @@ func (w *World) SpawnArmies(compositions [][]agents.UnitType, aStrategies []agen
 	if nArmies < 2 {
 		panic("Not enough armies")
 	}
-	if nArmies > len(aStrategies) {
-		panic("Not enough armies strategy specified")
+	if nArmies != len(aStrategies) {
+		panic(fmt.Sprintf("%d compositions for %d strategies: give one composition per army", nArmies, len(aStrategies)))
 	}
 	largest := 0
 	for _, composition := range compositions {
