@@ -108,11 +108,17 @@ func PlayGames(game config.Game, games int) []GameSummary {
 }
 
 // SimulateHeadless plays games without display and prints the result.
-func SimulateHeadless(game config.Game, games int) {
+// If csvPath is not empty, it also writes one line per game to that file.
+func SimulateHeadless(game config.Game, games int, csvPath string) error {
 	summaries := PlayGames(game, games)
+	if csvPath != "" {
+		if err := WriteCSV(csvPath, game, summaries); err != nil {
+			return fmt.Errorf("export CSV : %w", err)
+		}
+	}
 	if games == 1 {
 		printResult(summaries[0])
-		return
+		return nil
 	}
 
 	wins := make([]int, len(game.Strategies)+1) // wins[0] counts draws
@@ -127,6 +133,7 @@ func SimulateHeadless(game config.Game, games int) {
 	}
 	fmt.Printf("Matchs nuls : %d\n", wins[0])
 	fmt.Printf("Tours en moyenne : %.1f\n", float64(turns)/float64(games))
+	return nil
 }
 
 func summarize(w *world.World, result world.Result) GameSummary {
