@@ -30,6 +30,8 @@ const (
 	S1SharedIntel
 	S2FocusFire // S2: advance together on the goal, focusing fire on the target
 	S3Cohesion
+	S4FireAllocation // S4: like S2, but the army splits its shots so that none is wasted (see fire_allocation.go)
+	S5KeepRange      // S5: like S2, but a unit never walks into the range of an enemy it outranges (see keep_range.go)
 )
 
 func (s ArmyStrategy) String() string {
@@ -42,6 +44,10 @@ func (s ArmyStrategy) String() string {
 		return "S2FocusFire"
 	case S3Cohesion:
 		return "S3Cohesion"
+	case S4FireAllocation:
+		return "S4FireAllocation"
+	case S5KeepRange:
+		return "S5KeepRange"
 	default:
 		return "UnknownStrategy"
 	}
@@ -99,6 +105,9 @@ type Army struct {
 	hasGoal  bool
 
 	mapSize int //Size of the map, used in explorationGoal, so that unit don't want to explore outside the map
+
+	seenBy map[*Unit][]*Unit // enemies each soldier sees this turn (filled by Perceive), used by S4 to know who can shoot whom
+	fireAt map[*Unit]*Unit   // S4's fire plan for this turn: soldier -> enemy it shoots (see planFire)
 }
 
 // NewArmy creates an army led by general, who is also its first soldier.
@@ -114,6 +123,8 @@ func NewArmy(general *Unit, mSize int) *Army {
 		Known:      make(KnownMap),
 		lastSeen:   make(map[geometry.Pos]int),
 		mapSize:    mSize,
+		seenBy:     make(map[*Unit][]*Unit),
+		fireAt:     make(map[*Unit]*Unit),
 	}
 }
 

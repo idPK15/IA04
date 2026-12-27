@@ -34,7 +34,7 @@ func fingerprint(seed int64, strategies []agents.ArmyStrategy) string {
 
 // Same seed => same game, for each strategy.
 func TestSameSeedSameGame(t *testing.T) {
-	for _, strat := range []agents.ArmyStrategy{agents.S0Individual, agents.S1SharedIntel, agents.S2FocusFire, agents.S3Cohesion} {
+	for _, strat := range []agents.ArmyStrategy{agents.S0Individual, agents.S1SharedIntel, agents.S2FocusFire, agents.S3Cohesion, agents.S4FireAllocation, agents.S5KeepRange} {
 		strategies := []agents.ArmyStrategy{strat, agents.S2FocusFire}
 		for seed := int64(1); seed <= 5; seed++ {
 			a, b := fingerprint(seed, strategies), fingerprint(seed, strategies)
