@@ -44,8 +44,8 @@ func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 			line = append(line, strategy.String())
 		}
 		line = append(line, strconv.Itoa(s.Winner), strconv.Itoa(s.Turns), strconv.Itoa(s.Survivors), s.Description)
-		line = append(line, perArmy(s.Alive, n)...)
-		line = append(line, perArmy(s.HP, n)...)
+		line = append(line, perArmy(s.Alive)...)
+		line = append(line, perArmy(s.HP)...)
 		writer.Write(line)
 	}
 	writer.Flush()
@@ -55,15 +55,11 @@ func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 	return file.Close()
 }
 
-// perArmy writes the n values of one measure, army 1 first, 0 when a value
-// wasn't measured.
-func perArmy(values []int, n int) []string {
-	columns := make([]string, n)
-	for i := range n {
-		columns[i] = "0"
-		if i < len(values) {
-			columns[i] = strconv.Itoa(values[i])
-		}
+// perArmy writes the values of one measure as text, army 1 first.
+func perArmy(values []int) []string {
+	columns := make([]string, len(values))
+	for i, v := range values {
+		columns[i] = strconv.Itoa(v)
 	}
 	return columns
 }
