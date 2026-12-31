@@ -35,6 +35,7 @@ func TestWriteCSV(t *testing.T) {
 	game.Map.Size = 12
 	game.Map.ObstacleFrequency = 25
 	game.Strategies = []agents.ArmyStrategy{agents.S0Individual, agents.S2FocusFire}
+	game.Compositions = []config.Composition{config.Presets["tanks"], config.Presets["snipers"]}
 	// Different numbers for each army, so a swap of armies 1 and 2 shows.
 	summaries := []GameSummary{
 		{Seed: 1, Winner: 2, Turns: 40, Survivors: 3, Description: "victoire par élimination",
@@ -43,11 +44,11 @@ func TestWriteCSV(t *testing.T) {
 			Alive: []int{4, 1}, HP: []int{11, 2}},
 	}
 	want := [][]string{
-		{"seed", "strategy1", "strategy2", "winner", "turns", "reason",
+		{"seed", "strategy1", "strategy2", "compo1", "compo2", "winner", "turns", "reason",
 			"alive1", "alive2", "hp1", "hp2", "size", "obstacles"},
-		{"1", "S0Individual", "S2FocusFire", "2", "40", "victoire par élimination",
+		{"1", "S0Individual", "S2FocusFire", "TTI", "ISSS", "2", "40", "victoire par élimination",
 			"0", "3", "0", "7", "12", "25"},
-		{"2", "S0Individual", "S2FocusFire", "0", "300", "match nul : limite de tours atteinte",
+		{"2", "S0Individual", "S2FocusFire", "TTI", "ISSS", "0", "300", "match nul : limite de tours atteinte",
 			"4", "1", "11", "2", "12", "25"},
 	}
 	if lines := readCSV(t, game, summaries); !reflect.DeepEqual(lines, want) {
@@ -55,17 +56,18 @@ func TestWriteCSV(t *testing.T) {
 	}
 }
 
-// With 3 armies, strategy, alive and hp get a third column.
+// With 3 armies, strategy, compo, alive and hp get a third column.
 func TestWriteCSVThreeArmies(t *testing.T) {
 	game := config.Default()
 	game.Strategies = []agents.ArmyStrategy{agents.S0Individual, agents.S1SharedIntel, agents.S2FocusFire}
+	game.Compositions = []config.Composition{config.Presets["balanced"], config.Presets["balanced"], config.Presets["infantry"]}
 	summaries := []GameSummary{{Seed: 1, Alive: []int{0, 0, 2}, HP: []int{0, 0, 5}}}
 	lines := readCSV(t, game, summaries)
 	header, line := lines[0], lines[1]
-	if len(header) != 1+3+3+2*3+2 || len(line) != len(header) {
+	if len(header) != 1+2*3+3+2*3+2 || len(line) != len(header) {
 		t.Fatalf("%d columns in the header, %d in the line", len(header), len(line))
 	}
-	for name, value := range map[string]string{"strategy3": "S2FocusFire", "alive3": "2", "hp3": "5"} {
+	for name, value := range map[string]string{"strategy3": "S2FocusFire", "compo3": "IIIIIII", "alive3": "2", "hp3": "5"} {
 		i := slices.Index(header, name)
 		if i < 0 {
 			t.Errorf("no %s column in %v", name, header)

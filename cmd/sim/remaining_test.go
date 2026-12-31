@@ -13,7 +13,7 @@ func TestRemainingAfterRealGames(t *testing.T) {
 	game.Map.Seed = 1
 	game.Strategies = []agents.ArmyStrategy{agents.S0Individual, agents.S2FocusFire}
 	startHP := 0
-	for _, u := range game.Composition {
+	for _, u := range game.Compositions[0] { // both armies are balanced
 		startHP += agents.NewUnit(agents.Coordinated, 1, u).LifePoints
 	}
 	eliminated := 0

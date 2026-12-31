@@ -108,12 +108,26 @@ func composition(general agents.UnitType, n [3]int) []agents.UnitType {
 }
 
 // setArmies changes the number of armies: strategies are dropped from the
-// end, or added alternating S2FocusFire and S0Individual.
+// end, or added alternating S2FocusFire and S0Individual. Compositions follow,
+// a new army getting the composition of army 1.
 func setArmies(game *config.Game, n int) {
 	for len(game.Strategies) < n {
 		game.Strategies = append(game.Strategies, []agents.ArmyStrategy{agents.S2FocusFire, agents.S0Individual}[len(game.Strategies)%2])
 	}
 	game.Strategies = game.Strategies[:n]
+	for len(game.Compositions) < n {
+		game.Compositions = append(game.Compositions, game.Compositions[0])
+	}
+	game.Compositions = game.Compositions[:n]
+}
+
+// setComposition gives every army the composition c. The screen sets one
+// composition for all armies: it reads the first one (game.Compositions[0]).
+// c must be a new slice, never one of config.Presets, which it would change.
+func setComposition(game *config.Game, c []agents.UnitType) {
+	for i := range game.Compositions {
+		game.Compositions[i] = c
+	}
 }
 
 // settingRow is one line of the settings screen: a label, the current value
@@ -153,15 +167,18 @@ func settingRows(game *config.Game) []settingRow {
 			func(d int) { game.Strategies[i] = cycle(strategies, game.Strategies[i], d) }})
 	}
 	rows = append(rows, settingRow{"General", teams[0].flag, false,
-		func() string { return unitName(game.Composition[0]) },
-		func(d int) { game.Composition[0] = cycle(unitTypes, game.Composition[0], d) }})
+		func() string { return unitName(game.Compositions[0][0]) },
+		func(d int) {
+			c := game.Compositions[0]
+			setComposition(game, composition(cycle(unitTypes, c[0], d), soldiers(c)))
+		}})
 	for i, t := range unitTypes {
 		rows = append(rows, settingRow{"+ " + unitName(t), unitTile(teams[0], t), true,
-			func() string { return fmt.Sprint(soldiers(game.Composition)[i]) },
+			func() string { return fmt.Sprint(soldiers(game.Compositions[0])[i]) },
 			func(d int) {
-				n := soldiers(game.Composition)
+				n := soldiers(game.Compositions[0])
 				n[i] = clamp(n[i]+d, 0, maxSoldiers)
-				game.Composition = composition(game.Composition[0], n)
+				setComposition(game, composition(game.Compositions[0][0], n))
 			}})
 	}
 	rows = append(rows, settingRow{"Tours maximum", iconTurns, true,

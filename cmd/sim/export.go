@@ -10,9 +10,10 @@ import (
 
 // WriteCSV writes one line per game to path, after a header line. With n
 // armies (the number of strategies), the columns are: seed, strategy1..n,
-// winner (0 = draw), turns, reason, alive1..n, hp1..n, size, obstacles (the
-// percentage set with --obstacles). Column k is army k. There is no
-// survivors column: alive of the winner gives the same number.
+// compo1..n (one letter per unit, e.g. TIIS), winner (0 = draw), turns,
+// reason, alive1..n, hp1..n, size, obstacles (the percentage set with
+// --obstacles). Column k is army k. There is no survivors column: alive of
+// the winner gives the same number.
 func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 	file, err := os.Create(path)
 	if err != nil {
@@ -24,6 +25,9 @@ func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 	header := []string{"seed"}
 	for i := range n {
 		header = append(header, fmt.Sprintf("strategy%d", i+1))
+	}
+	for i := range n {
+		header = append(header, fmt.Sprintf("compo%d", i+1))
 	}
 	header = append(header, "winner", "turns", "reason")
 	for i := range n {
@@ -40,6 +44,9 @@ func WriteCSV(path string, game config.Game, summaries []GameSummary) error {
 		line := []string{strconv.FormatInt(s.Seed, 10)}
 		for _, strategy := range game.Strategies {
 			line = append(line, strategy.String())
+		}
+		for _, composition := range game.Compositions {
+			line = append(line, composition.String())
 		}
 		line = append(line, strconv.Itoa(s.Winner), strconv.Itoa(s.Turns), s.Description)
 		line = append(line, perArmy(s.Alive)...)

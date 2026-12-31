@@ -40,6 +40,20 @@ go run ./cmd/main --seed 42 --size 10 --obstacles 30 --symmetry vertical --strat
 - `--strategies` : une stratégie par armée, parmi S0, S1, S2, S3 (défaut `S2,S2`). Ex. avec 4 armées : `--symmetry double --strategies S0,S1,S2,S3`.
 - `--headless` : joue sans affichage et n'affiche que le résultat.
 - `--games` : nombre de parties avec `--headless` (défaut 1), jouées en parallèle avec les graines seed, seed+1… Affiche un résumé (victoires par armée, matchs nuls, tours en moyenne). Ex. : `--headless --games 200 --strategies S0,S3`.
+- `--compositions` : les unités de chaque armée, une composition par armée ou une seule pour toutes (défaut `balanced`). Soit un preset, soit une lettre par unité : `T` (tank), `I` (infanterie), `S` (sniper), ex. `TIIS`. La première unité est le général.
+
+### Compositions d'armée
+
+Les presets coûtent tous 7 points (coût indicatif : tank 3, sniper 2, infanterie 1), pour comparer des armées « à coût égal » :
+
+|Preset|Unités|Idée|
+|---|---|---|
+|`balanced`|T I I S|une unité de chaque type + 1 infanterie (composition par défaut)|
+|`tanks`|T T I|peu d'unités, très résistantes|
+|`snipers`|I S S S|longue portée, fragiles|
+|`infantry`|I I I I I I I|beaucoup d'unités faibles (loi carrée de Lanchester)|
+
+Ex. : `--headless --games 200 --strategies S2,S2 --compositions snipers,tanks`, ou une armée sur mesure : `--compositions TTSS,balanced`.
 
 Tous les flags sont optionnels (`go run ./cmd/main --help` pour la liste).
 
@@ -58,6 +72,7 @@ Le premier exemple est un essai rapide ; le second compare S0 et S3 sur 1000 par
 |---|---|
 |`seed`|graine de la partie (la relancer avec `--seed` rejoue la même partie)|
 |`strategy1`, `strategy2`…|stratégie de chaque armée|
+|`compo1`, `compo2`…|composition de chaque armée, une lettre par unité (ex. `TIIS`)|
 |`winner`|armée gagnante (1, 2…), 0 = nul|
 |`turns`|nombre de tours joués|
 |`reason`|raison de la fin de partie|
@@ -65,10 +80,10 @@ Le premier exemple est un essai rapide ; le second compare S0 et S3 sur 1000 par
 |`hp1`, `hp2`…|PV restants au total de l'armée 1, de l'armée 2…|
 |`size`, `obstacles`|taille de la carte et pourcentage d'obstacles réglés|
 
-Avec 3 ou 4 armées, les colonnes `strategy3`, `alive3`, `hp3`… s'ajoutent.
+Avec 3 ou 4 armées, les colonnes `strategy3`, `compo3`, `alive3`, `hp3`… s'ajoutent.
 
 Pour l'ouvrir dans Excel : Données > À partir d'un fichier texte/CSV, puis choisir l'encodage UTF-8 et le délimiteur virgule (sinon les accents de `reason` s'affichent mal).
 
 ### Paramètres de partie
 
-Tous les paramètres d'une partie (carte, stratégies, composition des armées, nombre maximal de tours) sont dans `cmd/config`, avec leurs valeurs par défaut (`config.Default()`). Les flags ne font que modifier cette config.
+Tous les paramètres d'une partie (carte, stratégies, composition de chaque armée, nombre maximal de tours) sont dans `cmd/config`, avec leurs valeurs par défaut (`config.Default()`). Les flags ne font que modifier cette config.

@@ -65,6 +65,8 @@ func TestTargetsInFullGames(t *testing.T) {
 		game.Map.Size = 16
 		game.Map.Symmetry = geometry.DoubleSymmetry
 		game.Strategies = strategies // one army of each
+		// and a composition for each army
+		setArmies(&game, len(strategies))
 		w := sim.NewGame(game)
 		g := testGame(w)
 		for !w.CheckResult().Finished {
