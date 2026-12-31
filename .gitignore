@@ -1,1 +1,3 @@
 resultats*.csv
+analysis/figures/
+__pycache__/

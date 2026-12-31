@@ -40,6 +40,7 @@ go run ./cmd/main --seed 42 --size 10 --obstacles 30 --symmetry vertical --strat
 - `--strategies` : une stratégie par armée, parmi S0, S1, S2, S3, S4, S5 (défaut `S2,S2`). Ex. avec 4 armées : `--symmetry double --strategies S0,S1,S2,S3`.
 - `--headless` : joue sans affichage et n'affiche que le résultat.
 - `--games` : nombre de parties avec `--headless` (défaut 1), jouées en parallèle avec les graines seed, seed+1… Affiche un résumé (victoires par armée, matchs nuls, tours en moyenne). Ex. : `--headless --games 200 --strategies S0,S3`.
+- `--matrix` : avec `--headless`, joue `--games` parties pour chaque paire de stratégies S0 à S5 (voir « Matrice des stratégies »).
 - `--compositions` : les unités de chaque armée, une composition par armée ou une seule pour toutes (défaut `balanced`). Soit un preset, soit une lettre par unité : `T` (tank), `I` (infanterie), `S` (sniper), ex. `TIIS`. La première unité est le général.
 
 ### Compositions d'armée
@@ -83,6 +84,21 @@ Le premier exemple est un essai rapide ; le second compare S0 et S3 sur 1000 par
 Avec 3 ou 4 armées, les colonnes `strategy3`, `compo3`, `alive3`, `hp3`… s'ajoutent.
 
 Pour l'ouvrir dans Excel : Données > À partir d'un fichier texte/CSV, puis choisir l'encodage UTF-8 et le délimiteur virgule (sinon les accents de `reason` s'affichent mal).
+
+### Matrice des stratégies
+
+`--headless --matrix` joue `--games` parties pour chaque paire ordonnée de stratégies S0 à S5, une stratégie contre elle-même comprise (36 paires). Toutes les paires utilisent les mêmes graines (seed, seed+1…), et les deux armées ont la même composition : une seule valeur pour `--compositions` (défaut `balanced`). `--strategies` n'est pas accepté avec `--matrix`.
+
+Le terminal affiche deux tableaux, ligne = stratégie de l'armée 1, colonne = armée 2 : le pourcentage de victoires de l'armée 1 parmi les parties décisives (avec un vainqueur ; `-` s'il n'y en a aucune), puis le nombre de nuls. Avec `--csv`, toutes les parties de la matrice vont dans un seul fichier, avec les mêmes colonnes que ci-dessus.
+
+Sur une carte symétrique, une stratégie contre elle-même joue en miroir : la diagonale est donc presque toujours nulle.
+
+```
+go run ./cmd/main --headless --matrix --games 1000 --seed 1 --csv resultats_matrix_defaut.csv
+go run ./cmd/main --headless --matrix --games 1000 --seed 1 --size 20 --compositions TTIIIISS
+```
+
+Les graphiques (carte de chaleur de la matrice, victoires selon l'effectif) se font avec `python analysis/plots.py`, qui demande pandas et matplotlib (voir ce fichier).
 
 ### Paramètres de partie
 

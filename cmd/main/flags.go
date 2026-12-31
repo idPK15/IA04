@@ -19,6 +19,7 @@ type options struct {
 	headless bool
 	games    int    // number of games to play in headless mode
 	csv      string // file to write one line per game in, with --headless (empty = none)
+	matrix   bool   // play every pair of strategies, with --headless
 }
 
 // readOptions reads the command-line flags, checks them and returns them
@@ -54,7 +55,12 @@ func readOptions() (options, error) {
 	csvPath := flag.String("csv", "",
 		"with --headless, write one line per game to this CSV file")
 
+	matrix := flag.Bool("matrix", false,
+		"with --headless, play --games games for every pair of strategies S0 to S5 (each against itself too), same seeds and composition for all")
+
 	flag.Parse()
+	set := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
 	if *seed == 0 {
 		*seed = rand.Int64N(1_000_000) + 1 // max chosen arbitrarily
@@ -91,6 +97,17 @@ func readOptions() (options, error) {
 	if *csvPath != "" && !*headless {
 		return options{}, fmt.Errorf("--csv needs --headless")
 	}
+	if *matrix {
+		if !*headless {
+			return options{}, fmt.Errorf("--matrix needs --headless")
+		}
+		if set["strategies"] {
+			return options{}, fmt.Errorf("--matrix plays every strategy: leave out --strategies")
+		}
+		if armies[0].String() != armies[1].String() {
+			return options{}, fmt.Errorf("--matrix gives both armies the same composition: give only one to --compositions")
+		}
+	}
 
 	game.Map.Seed = *seed
 	game.Map.Size = *size
@@ -98,7 +115,7 @@ func readOptions() (options, error) {
 	game.Map.Symmetry = sym
 	game.Strategies = armyStrategies
 	game.Compositions = armies
-	return options{game: game, headless: *headless, games: *games, csv: *csvPath}, nil
+	return options{game: game, headless: *headless, games: *games, csv: *csvPath, matrix: *matrix}, nil
 }
 
 var symmetryNames = map[string]geometry.Symmetry{
