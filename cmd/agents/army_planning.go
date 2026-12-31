@@ -126,6 +126,10 @@ func (a *Army) Plan(size int) {
 		a.s2StrategyPlan()
 	case S3Cohesion:
 		a.s3StrategyPlan()
+	case S4FireAllocation:
+		a.s4StrategyPlan()
+	case S5KeepRange:
+		a.s5StrategyPlan()
 	default:
 		panic("Unknown strategy")
 	}

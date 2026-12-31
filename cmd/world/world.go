@@ -533,7 +533,7 @@ func (w *World) Turn() {
 		w.observe(u, vision)
 		targets := w.GetVisibleUnits(u, vision)
 		if u.Army != nil {
-			u.Army.Perceive(targets)
+			u.Army.Perceive(u, targets)
 		}
 		orders[u] = agents.Order{
 			Vision:    vision,
